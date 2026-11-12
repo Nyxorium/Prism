@@ -4,6 +4,7 @@ export interface Label {
 }
 
 export const LABELS: Label[] = [
+  { id: "a-spec",                 name: "A-spec" },
   { id: "abigender",              name: "Abigender" },
   { id: "abroflux",               name: "Abroflux" },
   { id: "aceflux",                name: "Aceflux" },
@@ -43,6 +44,9 @@ export const LABELS: Label[] = [
   { id: "demiromantic",           name: "Demiromantic" },
   { id: "demirose",               name: "Demirose" },
   { id: "demisexual",             name: "Demisexual" },
+  { id: "femboy",                 name: "Femboy" },
+  { id: "fictoromantic",          name: "Fictoromantic" },
+  { id: "fictosexual",            name: "Fictosexual" },
   { id: "fluidflux",              name: "Fluidflux" },
   { id: "foxgender",              name: "Foxgender" },
   { id: "gay",                    name: "Gay" },
@@ -65,7 +69,10 @@ export const LABELS: Label[] = [
   { id: "lgbtqia-safe-space",     name: "LGBTQIA+ Safe Space" },
   { id: "mothogender",            name: "Mothogender" },
   { id: "multigender",            name: "Multigender" },
+  { id: "nebularomantic",         name: "Nebularomantic" },
+  { id: "nebulasexual",           name: "Nebulasexual" },
   { id: "neptunic",               name: "Neptunic" },
+  { id: "neurogender",            name: "Neurogender" },
   { id: "non-binary",             name: "Non-Binary" },
   { id: "omnisexual",             name: "Omnisexual" },
   { id: "oriented-aroace",        name: "Oriented Aroace" },
@@ -86,6 +93,7 @@ export const LABELS: Label[] = [
   { id: "quoisexual",             name: "Quoisexual" },
   { id: "sapphic",                name: "Sapphic" },
   { id: "skygender",              name: "Skygender" },
+  { id: "tomboy",                 name: "Tomboy" },
   { id: "trans-loving-trans",     name: "Trans Loving Trans" },
   { id: "transfeminine",          name: "Transfeminine" },
   { id: "transgender",            name: "Transgender" },
