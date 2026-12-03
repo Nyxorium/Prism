@@ -1,12 +1,19 @@
 import {useState, useEffect, useRef} from 'react'
 import {LABELS} from './labels'
 import {resolveToPds, ResolveError} from './lib/atproto-resolve'
+import {
+  SessionExpiredError,
+  callPrism,
+  clearStoredSession,
+  createSession,
+  loadStoredSession,
+  signOut,
+} from './lib/prism-session'
 import './App.css'
 import {ClientLink} from './lib/ClientContext'
 import {SettingsDialog} from './components/settings/SettingsDialog'
 
 const DEFAULT_PDS = 'https://bsky.social'
-const SESSION_KEY = 'pridelabeller:session'
 
 type Step = 'login' | 'restoring' | 'labels' | 'success'
 
@@ -14,43 +21,12 @@ interface Session {
   handle: string
   pdsUrl: string
   did: string
-  accessJwt: string
-  refreshJwt: string
   currentLabels: string[]
 }
 
-interface StoredSession {
-  handle: string
-  pdsUrl: string
+interface LabelsResponse {
   did: string
-  accessJwt: string
-  refreshJwt: string
-}
-
-async function refreshStoredSession(
-  stored: StoredSession,
-): Promise<StoredSession | null> {
-  try {
-    const res = await fetch(
-      `${stored.pdsUrl}/xrpc/com.atproto.server.refreshSession`,
-      {
-        method: 'POST',
-        headers: {Authorization: `Bearer ${stored.refreshJwt}`},
-      },
-    )
-    if (!res.ok) throw new Error('refresh failed')
-    const data = (await res.json()) as Record<string, any>
-    const refreshed: StoredSession = {
-      ...stored,
-      accessJwt: data.accessJwt,
-      refreshJwt: data.refreshJwt,
-    }
-    localStorage.setItem(SESSION_KEY, JSON.stringify(refreshed))
-    return refreshed
-  } catch {
-    localStorage.removeItem(SESSION_KEY)
-    return null
-  }
+  labels: string[]
 }
 
 // pridelabeller:pdsUrl is only valid if pridelabeller:handle still matches.
@@ -84,42 +60,28 @@ export default function App() {
   const [pdsDetectError, setPdsDetectError] = useState<string | null>(null)
 
   useEffect(() => {
-    const stored = localStorage.getItem(SESSION_KEY)
+    const stored = loadStoredSession()
     if (!stored) {
       setStep('login')
       return
     }
 
-    const parsed: StoredSession = JSON.parse(stored)
-
-    refreshStoredSession(parsed).then(refreshed => {
-      if (!refreshed) {
-        setStep('login')
-        return
-      }
-
-      // Fetch current labels using the refreshed session
-      fetch('/api/labels', {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({
-          accessJwt: refreshed.accessJwt,
-          did: refreshed.did,
-          pdsUrl: refreshed.pdsUrl,
-        }),
+    callPrism<LabelsResponse>('/api/labels')
+      .then(data => {
+        setSession({
+          handle: stored.handle,
+          pdsUrl: stored.pdsUrl,
+          did: data.did,
+          currentLabels: data.labels,
+        })
+        setSelected(new Set(data.labels))
+        setStep('labels')
       })
-        .then(r => r.json() as Promise<Record<string, any>>)
-        .then(data => {
-          if (data.error) throw new Error(data.error)
-          setSession({...refreshed, currentLabels: data.labels})
-          setSelected(new Set(data.labels))
-          setStep('labels')
-        })
-        .catch(() => {
-          localStorage.removeItem(SESSION_KEY)
-          setStep('login')
-        })
-    })
+      .catch(err => {
+        // Only forget the session if it's genuinely dead, not on a blip.
+        if (err instanceof SessionExpiredError) clearStoredSession()
+        setStep('login')
+      })
   }, [])
 
   // Resolves the PDS for a handle, Skips if already resolved/cached.
@@ -174,34 +136,26 @@ export default function App() {
         }
       }
 
-      const res = await fetch('/api/labels', {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({
-          handle,
-          appPassword,
-          pdsUrl: effectivePds || DEFAULT_PDS,
-        }),
-      })
-      const data = (await res.json()) as Record<string, any>
-      if (!res.ok)
-        throw new Error(data.error ?? 'Something went wrong. Please try again.')
+      const pds = effectivePds || DEFAULT_PDS
 
-      const stored: StoredSession = {
-        handle,
-        pdsUrl: effectivePds || DEFAULT_PDS,
-        did: data.did,
-        accessJwt: data.accessJwt,
-        refreshJwt: data.refreshJwt,
-      }
-      localStorage.setItem(SESSION_KEY, JSON.stringify(stored))
+      const stored = await createSession(pds, handle, appPassword)
+
+      const data = await callPrism<LabelsResponse>('/api/labels')
+
       localStorage.setItem('pridelabeller:handle', handle)
-      localStorage.setItem('pridelabeller:pdsUrl', effectivePds || DEFAULT_PDS)
+      localStorage.setItem('pridelabeller:pdsUrl', pds)
 
-      setSession({...stored, currentLabels: data.labels})
+      setSession({
+        handle: stored.handle,
+        pdsUrl: pds,
+        did: data.did,
+        currentLabels: data.labels,
+      })
       setSelected(new Set(data.labels))
+      setAppPassword('')
       setStep('labels')
     } catch (e: any) {
+      clearStoredSession()
       setError(e.message ?? 'Something went wrong. Please try again.')
     } finally {
       setLoading(false)
@@ -221,22 +175,15 @@ export default function App() {
     ]
 
     try {
-      const res = await fetch('/api/label', {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({
-          accessJwt: session.accessJwt,
-          did: session.did,
-          pdsUrl: session.pdsUrl,
-          labels,
-        }),
-      })
-      const data = (await res.json()) as Record<string, any>
-      if (!res.ok)
-        throw new Error(data.error ?? 'Something went wrong. Please try again.')
+      await callPrism('/api/label', {labels})
       setSession(s => (s ? {...s, currentLabels: [...selected]} : s))
       setStep('success')
     } catch (e: any) {
+      if (e instanceof SessionExpiredError) {
+        clearStoredSession()
+        setSession(null)
+        setStep('login')
+      }
       setError(e.message ?? 'Something went wrong. Please try again.')
     } finally {
       setLoading(false)
@@ -244,7 +191,7 @@ export default function App() {
   }
 
   const handleSignOut = () => {
-    localStorage.removeItem(SESSION_KEY)
+    signOut()
     setSession(null)
     setStep('login')
     setError(null)
@@ -293,7 +240,7 @@ export default function App() {
             <h1 className="card-title">Sign into the Atmosphere</h1>
             <p className="card-subtitle">
               Use an{' '}
-              <ClientLink path='/settings/app-passwords'>
+              <ClientLink path="/settings/app-passwords">
                 app password
               </ClientLink>{' '}
               — never your main password.

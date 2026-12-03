@@ -1,5 +1,6 @@
 import {BskyAgent} from '@atproto/api'
 import {LABEL_IDS} from '../../src/labels'
+import {verifyServiceJwt} from '../../src/lib/verifyServiceJwt'
 
 interface LabelEntry {
   label: string
@@ -7,10 +8,7 @@ interface LabelEntry {
 }
 
 interface LabelRequest {
-  // JWT-based
-  accessJwt?: string
-  did?: string
-  pdsUrl?: string
+  serviceJwt?: string
   labels: LabelEntry[]
 }
 
@@ -19,8 +17,6 @@ interface Env {
   LABELLER_HANDLE: string
   LABELLER_APP_PASSWORD: string
 }
-
-const DEFAULT_PDS = 'https://bsky.social'
 
 const corsHeaders = (origin: string) => ({
   'Access-Control-Allow-Origin': origin,
@@ -48,7 +44,6 @@ export const onRequestPost: PagesFunction<Env> = async ({request, env}) => {
   }
 
   const {labels} = body
-  const resolvedPds = body.pdsUrl || DEFAULT_PDS
 
   if (!labels || !Array.isArray(labels) || labels.length === 0) {
     return errorResponse(origin, 'Missing required fields.', 400)
@@ -67,41 +62,13 @@ export const onRequestPost: PagesFunction<Env> = async ({request, env}) => {
   }
 
   let verifiedDid: string
-
-  if (body.accessJwt && body.did) {
-    // JWT path: verify the session against the PDS
-    try {
-      const verifyRes = await fetch(
-        `${resolvedPds}/xrpc/com.atproto.server.getSession`,
-        {
-          headers: {Authorization: `Bearer ${body.accessJwt}`},
-        },
-      )
-      if (!verifyRes.ok) {
-        return errorResponse(
-          origin,
-          'Session expired. Please sign in again.',
-          401,
-        )
-      }
-      const verifyData = (await verifyRes.json()) as Record<string, any>
-      if (verifyData.did !== body.did) {
-        return errorResponse(
-          origin,
-          'Session mismatch. Please sign in again.',
-          401,
-        )
-      }
-      verifiedDid = verifyData.did
-    } catch {
-      return errorResponse(
-        origin,
-        "Couldn't verify your session. Please sign in again.",
-        401,
-      )
-    }
-  } else {
-    return errorResponse(origin, 'Missing required fields.', 400)
+  try {
+    verifiedDid = await verifyServiceJwt(body.serviceJwt, {
+      aud: env.LABELLER_DID,
+      lxm: 'app.prism.label',
+    })
+  } catch {
+    return errorResponse(origin, 'Session expired. Please sign in again.', 401)
   }
 
   // Log in as the labeller
