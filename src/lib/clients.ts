@@ -28,7 +28,7 @@ export const CLIENTS: Client[] = [
     id: 'nyxo-sky',
     name: 'Nyxo Sky',
     icon: '/clients/nyxo-sky/icon.png',
-    origin: 'https://nyxosky.pages.dev',
+    origin: 'https://nyxosky.app',
   },
   {
     id: 'witchsky',
