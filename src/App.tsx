@@ -242,8 +242,7 @@ export default function App() {
               Use an{' '}
               <ClientLink path="/settings/app-passwords">
                 app password
-              </ClientLink>{' '}
-              — never your main password.
+              </ClientLink> and never your account password.
             </p>
             <div className="form">
               <label className="label">Handle or email</label>
