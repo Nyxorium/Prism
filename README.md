@@ -4,7 +4,7 @@ A self-serve web UI for applying pride labels to your Atmosphere/Bluesky profile
 
 ## How it works
 
-Users sign in with an app password, pick their pride labels from a curated list, and Prism applies them via an Ozone labeller — no firehose, no persistent process, just a serverless function that fires on demand.
+Users sign in with an app password, pick their pride labels from a curated list, and Prism applies them via an Ozone labeller using the `label.ts` function file.
 
 ## Key files
 
@@ -51,6 +51,12 @@ Copy `.dev.vars.example` to `.dev.vars` and fill in your credentials:
 
 ```bash
 cp .dev.vars.example .dev.vars
+```
+
+Update `LABELLER_DID` in `src/lib/prism-session.ts` to match:
+
+```ts
+const LABELLER_DID = 'did:plc:abc123'
 ```
 
 Then:

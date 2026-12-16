@@ -1,5 +1,7 @@
 export const SESSION_KEY = 'pridelabeller:session'
 
+const LABELLER_DID = 'did:plc:zqd356xnvxea3v4wmrg7emwa'
+
 export interface StoredSession {
   handle: string
   pdsUrl: string
@@ -115,7 +117,6 @@ function refreshSession(stored: StoredSession): Promise<StoredSession> {
 }
 
 async function mintServiceJwt(stored: StoredSession): Promise<string> {
-  const LABELLER_DID = 'did:plc:zqd356xnvxea3v4wmrg7emwa'
   const params = new URLSearchParams({
     aud: LABELLER_DID,
     lxm: 'app.prism.label',
